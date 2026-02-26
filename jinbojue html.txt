@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>展示区精装修工程日报</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入SheetJS库用于导出Excel -->
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Noto Sans SC', sans-serif; background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%); min-height: 100vh; }
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.92);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.5);
+            box-shadow: 0 8px 32px rgba(0,0,0,0.08);
+        }
+        .progress-ring { transition: stroke-dashoffset 0.6s cubic-bezier(0.4, 0, 0.2, 1); }
+        .fade-in { animation: fadeIn 0.7s ease-out forwards; opacity: 0; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        .hover-lift { transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+        .hover-lift:hover { transform: translateY(-4px); box-shadow: 0 20px 40px -5px rgba(0,0,0,0.15); }
+        .material-card { transition: all 0.3s; border-left: 4px solid transparent; }
+        .material-card:hover { border-left-color: #8b5cf6; background: rgba(139, 92, 246, 0.03); }
+        .craft-tag { transition: all 0.2s; }
+        .craft-tag:hover { transform: scale(1.05); }
+        .room-tab.active { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; }
+        input:focus, textarea:focus, select:focus { outline: none; ring: 2px; ring-color: #8b5cf6; border-color: #8b5cf6; }
+        .check-item:checked + div { background: #10b981; border-color: #10b981; }
+        .check-item:checked + div svg { display: block; }
+        .photo-upload { background-image: url("data:image/svg+xml,%3Csvg width='40' height='40' viewBox='0 0 40 40' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='%239CA3AF' fill-opacity='0.2' fill-rule='evenodd'%3E%3Cpath d='M0 40L40 0H20L0 20M40 40V20L20 40'/%3E%3C/g%3E%3C/svg%3E"); }
+        /* 导出按钮动画 */
+        .exporting { animation: pulse 1.5s infinite; }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.7; } }
+    </style>
+<base target="_blank">
+</head>
+<body class="p-4 md:p-6">
+
+    <!-- 顶部导航 -->
+    <div class="max-w-7xl mx-auto mb-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 fade-in">
+        <div class="flex items-center gap-4">
+            <div class="w-12 h-12 bg-gradient-to-br from-purple-600 to-blue-600 rounded-xl flex items-center justify-center text-white font-bold text-xl shadow-lg">精</div>
+            <div>
+                <h1 class="text-2xl md:text-3xl font-bold text-gray-800 tracking-tight">展示区精装修工程日报</h1>
+                <p class="text-gray-500 text-sm mt-1">Interior Decoration Daily Report</p>
+            </div>
+        </div>
+        <div class="flex gap-3">
+            <button onclick="exportToExcel()" id="exportBtn" class="px-5 py-2.5 bg-green-600 text-white border border-green-600 rounded-xl hover:bg-green-700 hover:shadow-lg font-medium transition shadow-md flex items-center gap-2">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                导出Excel
+            </button>
+            <button onclick="window.print()" class="px-5 py-2.5 bg-gradient-to-r from-purple-600 to-blue-600 text-white rounded-xl hover:shadow-lg hover:scale-105 transition font-medium flex items-center gap-2 shadow-md">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path></svg>
+                打印/存PDF
+            </button>
+        </div>
+    </div>
+
+    <div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-5">
+        
+        <!-- 左侧：基础信息栏 -->
+        <div class="lg:col-span-3 space-y-5">
+            <!-- 日期与项目信息 -->
+            <div class="glass-panel rounded-2xl p-5 fade-in" style="animation-delay: 0.1s">
+                <div class="flex items-center justify-between mb-4">
+                    <h2 class="text-base font-bold text-gray-800 flex items-center gap-2">
+                        <svg class="w-5 h-5 text-purple-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                        基础信息
+                    </h2>
+                    <span class="text-xs bg-purple-100 text-purple-700 px-2 py-1 rounded-lg font-medium" id="dayOfWeek">周四</span>
+                </div>
+                
+                <div class="space-y-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-500 mb-1 uppercase tracking-wider">报告日期</label>
+                        <input type="date" id="reportDate" class="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-lg text-sm focus:bg-white transition export-field" data-sheet="基础信息" data-column="日期">
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-500 mb-1">天气</label>
+                            <select id="weather" class="w-full px-2 py-2 bg-gray-50 border border-gray-200 rounded-lg text-sm export-field" data-sheet="基础信息" data-column="天气">
+                                <option>☀️ 晴</option>
+                                <option>☁️ 多云</option>
+                                <option>🌧️ 雨</option>
+                                <option>💨 大风</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-500 mb-1">温度</label>
+                            <input type="text" id="temperature" value="18-25°C" class="w-full px-2 py-2 bg-gray-50 border border-gray-200 rounded-lg text-sm export-field" data-sheet="基础信息" data-column="温度">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-500 mb-1">展示区分区</label>
+                        <select id="zone" class="w-full px-3 py-2 bg-purple-50 border border-purple-200 rounded-lg text-sm font-medium text-purple-900 export-field" data-sheet="基础信息" data-column="分区">
+                            <option>样板房 A户型 (128㎡)</option>
+                            <option>样板房 B户型 (98㎡)</option>
+                            <option>大堂及公区</option>
+                            <option>景观连廊</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-500 mb-1">装修单位</label>
+                        <input type="text" id="company" value="XX装饰工程有限公司" class="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-lg text-sm export-field" data-sheet="基础信息" data-column="装修单位">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-500 mb-1">项目经理</label>
+                        <input type="text" id="manager" placeholder="姓名/电话" class="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-lg text-sm export-field" data-sheet="基础信息" data-column="项目经理">
+                    </div>
+                </div>
+            </div>
+
+            <!-- 人员统计 -->
+            <div class="glass-panel rounded-2xl p-5 fade-in" style="animation-delay: 0.2s">
+                <h2 class="text-base font-bold text-gray-800 mb-4 flex items-center gap-2">
+                    <svg class="w-5 h-5 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
+                    劳动力投入
+                </h2>
+                <div class="space-y-3">
+                    <div class="flex items-center justify-between p-3 bg-gradient-to-r from-blue-50 to-indigo-50 rounded-xl border border-blue-100">
+                        <div class="flex items-center gap-2">
+                            <span class="w-8 h-8 bg-blue-500 rounded-lg flex items-center justify-center text-white text-xs font-bold">管</span>
+                            <span class="text-sm font-medium text-gray-700">管理人员</span>
+                        </div>
+                        <input type="number" id="workers-mgmt" value="3" class="w-14 text-center bg-white border border-blue-200 rounded-lg py-1 font-bold text-blue-700 text-sm shadow-sm export-field" data-sheet="劳动力" data-column="管理人员">
+                    </div>
+                    <div class="flex items-center justify-between p-3 bg-gradient-to-r from-purple-50 to-pink-50 rounded-xl border border-purple-100">
+                        <div class="flex items-center gap-2">
+                            <span class="w-8 h-8 bg-purple-500 rounded-lg flex items-center justify-center text-white text-xs font-bold">木</span>
+                            <span class="text-sm font-medium text-gray-700">木工班组</span>
+                        </div>
+                        <input type="number" id="workers-wood" value="8" class="w-14 text-center bg-white border border-purple-200 rounded-lg py-1 font-bold text-purple-700 text-sm shadow-sm export-field" data-sheet="劳动力" data-column="木工">
+                    </div>
+                    <div class="flex items-center justify-between p-3 bg-gradient-to-r from-orange-50 to-red-50 rounded-xl border border-orange-100">
+                        <div class="flex items-center gap-2">
+                            <span class="w-8 h-8 bg-orange-500 rounded-lg flex items-center justify-center text-white text-xs font-bold">瓦</span>
+                            <span class="text-sm font-medium text-gray-700">瓦工班组</span>
+                        </div>
+                        <input type="number" id="workers-tile" value="6" class="w-14 text-center bg-white border border-orange-200 rounded-lg py-1 font-bold text-orange-700 text-sm shadow-sm export-field" data-sheet="劳动力" data-column="瓦工">
+                    </div>
+                    <div class="flex items-center justify-between p-3 bg-gradient-to-r from-green-50 to-teal-50 rounded-xl border border-green-100">
+                        <div class="flex items-center gap-2">
+                            <span class="w-8 h-8 bg-green-500 rounded-lg flex items-center justify-center text-white text-xs font-bold">油</span>
+                            <span class="text-sm font-medium text-gray-700">油漆班组</span>
+                        </div>
+                        <input type="number" id="workers-paint" value="4" class="w-14 text-center bg-white border border-green-200 rounded-lg py-1 font-bold text-green-700 text-sm shadow-sm export-field" data-sheet="劳动力" data-column="油漆工">
+                    </div>
+                    <div class="flex items-center justify-between p-3 bg-gradient-to-r from-gray-50 to-gray-100 rounded-xl border border-gray-200">
+                        <div class="flex items-center gap-2">
+                            <span class="w-8 h-8 bg-gray-600 rounded-lg flex items-center justify-center text-white text-xs font-bold">杂</span>
+                            <span class="text-sm font-medium text-gray-700">杂工/搬运</span>
+                        </div>
+                        <input type="number" id="workers-labor" value="2" class="w-14 text-center bg-white border border-gray-300 rounded-lg py-1 font-bold text-gray-700 text-sm shadow-sm export-field" data-sheet="劳动力" data-column="杂工">
+                    </div>
+                </div>
+                <div class="mt-3 pt-3 border-t border-gray-200 flex justify-between items-center">
+                    <span class="text-sm font-semibold text-gray-600">合计人数</span>
+                    <span class="text-xl font-bold text-gray-800" id="totalWorkers">23人</span>
+                </div>
+            </div>
+
+            <!-- 总体进度 -->
+            <div class="glass-panel rounded-2xl p-5 fade-in" style="animation-delay: 0.3s">
+                <h2 class="text-base font-bold text-gray-800 mb-4">装修总体进度</h2>
+                <div class="flex items-center gap-4">
+                    <div class="relative w-24 h-24 flex-shrink-0">
+                        <svg class="w-full h-full transform -rotate-90">
+                            <circle cx="48" cy="48" r="40" stroke="#e5e7eb" stroke-width="8" fill="none"></circle>
+                            <circle id="progressCircle" cx="48" cy="48" r="40" stroke="#8b5cf6" stroke-width="8" fill="none" 
+                                    stroke-dasharray="251.2" stroke-dashoffset="75.36" stroke-linecap="round" class="progress-ring"></circle>
+                        </svg>
+                        <div class="absolute inset-0 flex items-center justify-center flex-col">
+                            <span class="text-xl font-bold text-gray-800" id="progressText">70%</span>
+                        </div>
+                    </div>
+                    <div class="flex-1">
+                        <input type="range" id="progressInput" min="0" max="100" value="70" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-purple-600 export-field" data-sheet="基础信息" data-column="总体进度" 
+                               oninput="updateProgress(this.value)">
+                        <div class="mt-2 text-xs text-gray-500 flex justify-between">
+                            <span>开工: 第15天</span>
+                            <span>工期: 45天</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 右侧：核心业务区 -->
+        <div class="lg:col-span-9 space-y-5">
+            
+            <!-- 材料进场管理 -->
+            <div class="glass-panel rounded-2xl p-6 fade-in hover-lift" style="animation-delay: 0.2s">
+                <div class="flex justify-between items-center mb-5">
+                    <h2 class="text-lg font-bold text-gray-800 flex items-center gap-2">
+                        <svg class="w-6 h-6 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"></path></svg>
+                        材料进场验收
+                    </h2>
+                    <button onclick="addMaterial()" class="px-4 py-2 bg-amber-100 text-amber-700 rounded-lg text-sm font-medium hover:bg-amber-200 transition flex items-center gap-1">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+                        添加材料
+                    </button>
+                </div>
+                
+                <div id="materialList" class="space-y-3">
+                    <!-- 材料项1 -->
+                    <div class="material-card bg-white rounded-xl p-4 border border-gray-200 shadow-sm material-row">
+                        <div class="grid grid-cols-12 gap-3 items-center">
+                            <div class="col-span-3">
+                                <div class="text-xs text-gray-500 mb-1">材料名称</div>
+                                <input type="text" value="大理石瓷砖" class="material-name w-full font-semibold text-gray-800 bg-transparent border-b border-transparent hover:border-gray-300 focus:border-amber-500 px-0 py-1 transition text-sm">
+                            </div>
+                            <div class="col-span-2">
+                                <div class="text-xs text-gray-500 mb-1">规格型号</div>
+                                <input type="text" value="800×800mm" class="material-spec w-full text-sm text-gray-600 bg-gray-50 rounded px-2 py-1 border border-gray-200">
+                            </div>
+                            <div class="col-span-2">
+                                <div class="text-xs text-gray-500 mb-1">进场数量</div>
+                                <input type="text" value="120㎡" class="material-qty w-full text-sm text-gray-600 bg-gray-50 rounded px-2 py-1 border border-gray-200">
+                            </div>
+                            <div class="col-span-2">
+                                <div class="text-xs text-gray-500 mb-1">验收状态</div>
+                                <select class="material-status w-full text-xs font-bold px-2 py-1.5 rounded-lg border-0 bg-green-100 text-green-700 cursor-pointer">
+                                    <option value="合格">✓ 合格</option>
+                                    <option value="待检">⏳ 待检</option>
+                                    <option value="退货">✗ 退货</option>
+                                </select>
+                            </div>
+                            <div class="col-span-3">
+                                <div class="text-xs text-gray-500 mb-1">品牌/供应商</div>
+                                <input type="text" value="马可波罗" class="material-brand w-full text-sm text-gray-600 bg-gray-50 rounded px-2 py-1 border border-gray-200">
+                            </div>
+                        </div>
+                        <div class="mt-2 flex gap-2">
+                            <span class="text-xs bg-gray-100 text-gray-600 px-2 py-1 rounded">使用部位: 客厅地面</span>
+                            <span class="text-xs bg-blue-50 text-blue-600 px-2 py-1 rounded">质检报告: 已提供</span>
+                        </div>
+                    </div>
+
+                    <!-- 材料项2 -->
+                    <div class="material-card bg-white rounded-xl p-4 border border-gray-200 shadow-sm material-row">
+                        <div class="grid grid-cols-12 gap-3 items-center">
+                            <div class="col-span-3">
+                                <div class="text-xs text-gray-500 mb-1">材料名称</div>
+                                <input type="text" value="多层实木地板" class="material-name w-full font-semibold text-gray-800 bg-transparent border-b border-transparent hover:border-gray-300 focus:border-amber-500 px-0 py-1 transition text-sm">
+                            </div>
+                            <div class="col-span-2">
+                                <div class="text-xs text-gray-500 mb-1">规格型号</div>
+                                <input type="text" value="15mm厚" class="material-spec w-full text-sm text-gray-600 bg-gray-50 rounded px-2 py-1 border border-gray-200">
+                            </div>
+                            <div class="col-span-2">
+                                <div class="text-xs text-gray-500 mb-1">进场数量</div>
+                                <input type="text" value="85㎡" class="material-qty w-full text-sm text-gray-600 bg-gray-50 rounded px-2 py-1 border border-gray-200">
+                            </div>
+                            <div class="col-span-2">
+                                <div class="text-xs text-gray-500 mb-1">验收状态</div>
+                                <select class="material-status w-full text-xs font-bold px-2 py-1.5 rounded-lg border-0 bg-yellow-100 text-yellow-700 cursor-pointer">
+                                    <option value="合格">✓ 合格</option>
+                                    <option value="待检" selected>⏳ 待检</option>
+                                    <option value="退货">✗ 退货</option>
+                                </select>
+                            </div>
+                            <div class="col-span-3">
+                                <div class="text-xs text-gray-500 mb-1">品牌/供应商</div>
+                                <input type="text" value="大自然" class="material-brand w-full text-sm text-gray-600 bg-gray-50 rounded px-2 py-1 border border-gray-200">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 工序施工情况 -->
+            <div class="glass-panel rounded-2xl p-6 fade-in hover-lift" style="animation-delay: 0.3s">
+                <div class="flex justify-between items-center mb-5">
+                    <h2 class="text-lg font-bold text-gray-800 flex items-center gap-2">
+                        <svg class="w-6 h-6 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"></path></svg>
+                        分部分项施工
+                    </h2>
+                    <div class="flex gap-2">
+                        <button class="room-tab active px-4 py-1.5 rounded-full text-sm font-medium transition" onclick="switchRoom(this, 'living')">客厅</button>
+                        <button class="room-tab px-4 py-1.5 rounded-full text-sm font-medium bg-gray-100 text-gray-600 hover:bg-gray-200 transition" onclick="switchRoom(this, 'bedroom')">主卧</button>
+                        <button class="room-tab px-4 py-1.5 rounded-full text-sm font-medium bg-gray-100 text-gray-600 hover:bg-gray-200 transition" onclick="switchRoom(this, 'kitchen')">厨房</button>
+                        <button class="room-tab px-4 py-1.5 rounded-full text-sm font-medium bg-gray-100 text-gray-600 hover:bg-gray-200 transition" onclick="switchRoom(this, 'bathroom')">卫生间</button>
+                    </div>
+                </div>
+
+                <div id="workContent" class="space-y-4">
+                    <!-- 工序卡片1 -->
+                    <div class="bg-white rounded-xl p-4 border border-gray-200 shadow-sm work-item">
+                        <div class="flex justify-between items-start mb-3">
+                            <div class="flex items-center gap-3">
+                                <span class="craft-tag px-3 py-1 bg-blue-100 text-blue-700 rounded-full text-xs font-bold">泥水工程</span>
+                                <input type="text" value="地面瓷砖铺贴" class="work-title font-bold text-gray-800 bg-transparent border-b border-transparent hover:border-gray-300 focus:border-blue-500 px-0 transition text-base w-48">
+                            </div>
+                            <select class="work-status text-xs font-bold px-3 py-1 rounded-full border-0 bg-green-100 text-green-700 cursor-pointer">
+                                <option value="已完成">✓ 已完成</option>
+                                <option value="进行中">▶ 进行中</option>
+                                <option value="滞后">⚠ 滞后</option>
+                            </select>
+                        </div>
+                        
+                        <div class="grid grid-cols-4 gap-4 mb-3">
+                            <div class="bg-gray-50 rounded-lg p-2 text-center">
+                                <div class="text-xs text-gray-500">施工面积</div>
+                                <input type="text" value="45㎡" class="work-area w-full text-center font-bold text-gray-800 bg-transparent text-sm">
+                            </div>
+                            <div class="bg-gray-50 rounded-lg p-2 text-center">
+                                <div class="text-xs text-gray-500">完成比例</div>
+                                <input type="text" value="100%" class="work-percent w-full text-center font-bold text-blue-600 bg-transparent text-sm">
+                            </div>
+                            <div class="bg-gray-50 rounded-lg p-2 text-center">
+                                <div class="text-xs text-gray-500">空鼓率检测</div>
+                                <input type="text" value="0%" class="work-quality1 w-full text-center font-bold text-green-600 bg-transparent text-sm">
+                            </div>
+                            <div class="bg-gray-50 rounded-lg p-2 text-center">
+                                <div class="text-xs text-gray-500">平整度</div>
+                                <input type="text" value="≤2mm" class="work-quality2 w-full text-center font-bold text-gray-800 bg-transparent text-sm">
+                            </div>
+                        </div>
+
+                        <textarea placeholder="工艺细节备注：如瓷砖留缝2mm，采用十字卡控制..." class="work-note w-full text-sm p-2 bg-gray-50 rounded-lg border border-gray-200 resize-none h-16 focus:bg-white transition"></textarea>
+                    </div>
+
+                    <!-- 工序卡片2 -->
+                    <div class="bg-white rounded-xl p-4 border border-gray-200 shadow-sm work-item">
+                        <div class="flex justify-between items-start mb-3">
+                            <div class="flex items-center gap-3">
+                                <span class="craft-tag px-3 py-1 bg-purple-100 text-purple-700 rounded-full text-xs font-bold">木工工程</span>
+                                <input type="text" value="吊顶龙骨安装" class="work-title font-bold text-gray-800 bg-transparent border-b border-transparent hover:border-gray-300 focus:border-purple-500 px-0 transition text-base w-48">
+                            </div>
+                            <select class="work-status text-xs font-bold px-3 py-1 rounded-full border-0 bg-blue-100 text-blue-700 cursor-pointer">
+                                <option value="已完成">✓ 已完成</option>
+                                <option value="进行中" selected>▶ 进行中</option>
+                                <option value="滞后">⚠ 滞后</option>
+                            </select>
+                        </div>
+                        
+                        <div class="grid grid-cols-4 gap-4 mb-3">
+                            <div class="bg-gray-50 rounded-lg p-2 text-center">
+                                <div class="text-xs text-gray-500">施工面积</div>
+                                <input type="text" value="38㎡" class="work-area w-full text-center font-bold text-gray-800 bg-transparent text-sm">
+                            </div>
+                            <div class="bg-gray-50 rounded-lg p-2 text-center">
+                                <div class="text-xs text-gray-500">完成比例</div>
+                                <input type="text" value="60%" class="work-percent w-full text-center font-bold text-blue-600 bg-transparent text-sm">
+                            </div>
+                            <div class="bg-gray-50 rounded-lg p-2 text-center">
+                                <div class="text-xs text-gray-500">龙骨间距</div>
+                                <input type="text" value="400mm" class="work-quality1 w-full text-center font-bold text-gray-800 bg-transparent text-sm">
+                            </div>
+                            <div class="bg-gray-50 rounded-lg p-2 text-center">
+                                <div class="text-xs text-gray-500">起拱高度</div>
+                                <input type="text" value="1/200" class="work-quality2 w-full text-center font-bold text-gray-800 bg-transparent text-sm">
+                            </div>
+                        </div>
+
+                        <textarea placeholder="明日计划：完成剩余40%龙骨安装，开始封板..." class="work-note w-full text-sm p-2 bg-gray-50 rounded-lg border border-gray-200 resize-none h-16 focus:bg-white transition"></textarea>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 质量验收与问题 -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                <div class="glass-panel rounded-2xl p-5 fade-in border-l-4 border-red-400" style="animation-delay: 0.4s">
+                    <h3 class="font-bold text-gray-800 mb-4 flex items-center gap-2">
+                        <svg class="w-5 h-5 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+                        质量问题整改
+                    </h3>
+                    <textarea id="qualityIssues" class="w-full h-32 p-3 border border-gray-200 rounded-lg bg-gray-50 text-sm resize-none focus:bg-white transition" placeholder="1. 主卧卫生间墙面瓷砖垂直度超标3mm（标准≤2mm）- 待整改&#10;2. &#10;3. "></textarea>
+                </div>
+                
+                <div class="glass-panel rounded-2xl p-5 fade-in border-l-4 border-indigo-400" style="animation-delay: 0.5s">
+                    <h3 class="font-bold text-gray-800 mb-4 flex items-center gap-2">
+                        <svg class="w-5 h-5 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                        明日计划与备注
+                    </h3>
+                    <textarea id="tomorrowPlan" class="w-full h-32 p-3 border border-gray-200 rounded-lg bg-gray-50 text-sm resize-none focus:bg-white transition" placeholder="1. 完成客厅吊顶封板&#10;2. 主卧地面防水施工&#10;3. 材料：橱柜进场验收"></textarea>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 初始化日期
+        document.getElementById('reportDate').valueAsDate = new Date();
+        const days = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+        document.getElementById('dayOfWeek').textContent = days[new Date().getDay()];
+
+        // 计算总人数
+        function updateTotalWorkers() {
+            const mgmt = parseInt(document.getElementById('workers-mgmt').value) || 0;
+            const wood = parseInt(document.getElementById('workers-wood').value) || 0;
+            const tile = parseInt(document.getElementById('workers-tile').value) || 0;
+            const paint = parseInt(document.getElementById('workers-paint').value) || 0;
+            const labor = parseInt(document.getElementById('workers-labor').value) || 0;
+            const total = mgmt + wood + tile + paint + labor;
+            document.getElementById('totalWorkers').textContent = total + '人';
+        }
+        
+        document.querySelectorAll('[id^="workers-"]').forEach(input => {
+            input.addEventListener('input', updateTotalWorkers);
+        });
+
+        // 更新进度环
+        function updateProgress(value) {
+            const circle = document.getElementById('progressCircle');
+            const radius = 40;
+            const circumference = 2 * Math.PI * radius;
+            const offset = circumference - (value / 100) * circumference;
+            circle.style.strokeDashoffset = offset;
+            document.getElementById('progressText').textContent = value + '%';
+            
+            if(value >= 90) circle.style.stroke = '#10b981';
+            else if(value >= 60) circle.style.stroke = '#8b5cf6';
+            else if(value >= 30) circle.style.stroke = '#f59e0b';
+            else circle.style.stroke = '#ef4444';
+        }
+
+        // 添加材料
+        function addMaterial() {
+            const list = document.getElementById('materialList');
+            const newItem = document.createElement('div');
+            newItem.className = 'material-card bg-white rounded-xl p-4 border border-gray-200 shadow-sm material-row fade-in';
+            newItem.innerHTML = `
+                <div class="grid grid-cols-12 gap-3 items-center">
+                    <div class="col-span-3">
+                        <div class="text-xs text-gray-500 mb-1">材料名称</div>
+                        <input type="text" placeholder="输入材料名" class="material-name w-full font-semibold text-gray-800 bg-transparent border-b border-transparent hover:border-gray-300 focus:border-amber-500 px-0 py-1 transition text-sm">
+                    </div>
+                    <div class="col-span-2">
+                        <div class="text-xs text-gray-500 mb-1">规格型号</div>
+                        <input type="text" placeholder="规格" class="material-spec w-full text-sm text-gray-600 bg-gray-50 rounded px-2 py-1 border border-gray-200">
+                    </div>
+                    <div class="col-span-2">
+                        <div class="text-xs text-gray-500 mb-1">进场数量</div>
+                        <input type="text" placeholder="数量" class="material-qty w-full text-sm text-gray-600 bg-gray-50 rounded px-2 py-1 border border-gray-200">
+                    </div>
+                    <div class="col-span-2">
+                        <div class="text-xs text-gray-500 mb-1">验收状态</div>
+                        <select class="material-status w-full text-xs font-bold px-2 py-1.5 rounded-lg border-0 bg-gray-100 text-gray-700 cursor-pointer">
+                            <option value="待检" selected>⏳ 待检</option>
+                            <option value="合格">✓ 合格</option>
+                            <option value="退货">✗ 退货</option>
+                        </select>
+                    </div>
+                    <div class="col-span-3">
+                        <div class="text-xs text-gray-500 mb-1">品牌/供应商</div>
+                        <input type="text" placeholder="品牌" class="material-brand w-full text-sm text-gray-600 bg-gray-50 rounded px-2 py-1 border border-gray-200">
+                    </div>
+                </div>
+                <button onclick="this.closest('.material-row').remove()" class="mt-2 text-xs text-red-500 hover:text-red-700 flex items-center gap-1">
+                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                    删除
+                </button>
+            `;
+            list.appendChild(newItem);
+        }
+
+        // 切换房间
+        function switchRoom(btn, room) {
+            document.querySelectorAll('.room-tab').forEach(t => {
+                t.classList.remove('active');
+                t.classList.add('bg-gray-100', 'text-gray-600');
+            });
+            btn.classList.add('active');
+            btn.classList.remove('bg-gray-100', 'text-gray-600');
+        }
+
+        // 真正导出Excel的功能
+        function exportToExcel() {
+            const btn = document.getElementById('exportBtn');
+            const originalText = btn.innerHTML;
+            btn.innerHTML = '<svg class="w-4 h-4 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg> 生成中...';
+            btn.classList.add('exporting');
+            
+            setTimeout(() => {
+                try {
+                    // 创建工作簿
+                    const wb = XLSX.utils.book_new();
+                    wb.Props = {
+                        Title: "精装修工程日报",
+                        Subject: "工程日报",
+                        Author: "项目部",
+                        CreatedDate: new Date()
+                    };
+
+                    // 1. 基础信息表
+                    const basicInfo = [
+                        ["项目", "内容"],
+                        ["报告日期", document.getElementById('reportDate').value],
+                        ["星期", document.getElementById('dayOfWeek').textContent],
+                        ["天气", document.getElementById('weather').value],
+                        ["温度", document.getElementById('temperature').value],
+                        ["展示区分区", document.getElementById('zone').value],
+                        ["装修单位", document.getElementById('company').value],
+                        ["项目经理", document.getElementById('manager').value],
+                        ["总体进度", document.getElementById('progressInput').value + "%"]
+                    ];
+                    const ws1 = XLSX.utils.aoa_to_sheet(basicInfo);
+                    XLSX.utils.book_append_sheet(wb, ws1, "基础信息");
+
+                    // 2. 劳动力投入表
+                    const laborData = [
+                        ["工种", "人数"],
+                        ["管理人员", parseInt(document.getElementById('workers-mgmt').value) || 0],
+                        ["木工班组", parseInt(document.getElementById('workers-wood').value) || 0],
+                        ["瓦工班组", parseInt(document.getElementById('workers-tile').value) || 0],
+                        ["油漆班组", parseInt(document.getElementById('workers-paint').value) || 0],
+                        ["杂工/搬运", parseInt(document.getElementById('workers-labor').value) || 0],
+                        ["合计", parseInt(document.getElementById('totalWorkers').textContent) || 0]
+                    ];
+                    const ws2 = XLSX.utils.aoa_to_sheet(laborData);
+                    XLSX.utils.book_append_sheet(wb, ws2, "劳动力投入");
+
+                    // 3. 材料进场表
+                    const materialData = [["序号", "材料名称", "规格型号", "进场数量", "验收状态", "品牌/供应商"]];
+                    document.querySelectorAll('.material-row').forEach((row, index) => {
+                        materialData.push([
+                            index + 1,
+                            row.querySelector('.material-name').value,
+                            row.querySelector('.material-spec').value,
+                            row.querySelector('.material-qty').value,
+                            row.querySelector('.material-status').value,
+                            row.querySelector('.material-brand').value
+                        ]);
+                    });
+                    const ws3 = XLSX.utils.aoa_to_sheet(materialData);
+                    XLSX.utils.book_append_sheet(wb, ws3, "材料进场");
+
+                    // 4. 施工情况表
+                    const workData = [["序号", "分部分项", "施工内容", "状态", "施工面积", "完成比例", "质量参数1", "质量参数2", "备注"]];
+                    document.querySelectorAll('.work-item').forEach((item, index) => {
+                        const craft = item.querySelector('.craft-tag').textContent;
+                        workData.push([
+                            index + 1,
+                            craft,
+                            item.querySelector('.work-title').value,
+                            item.querySelector('.work-status').value,
+                            item.querySelector('.work-area').value,
+                            item.querySelector('.work-percent').value,
+                            item.querySelector('.work-quality1').value,
+                            item.querySelector('.work-quality2').value,
+                            item.querySelector('.work-note').value
+                        ]);
+                    });
+                    const ws4 = XLSX.utils.aoa_to_sheet(workData);
+                    XLSX.utils.book_append_sheet(wb, ws4, "施工情况");
+
+                    // 5. 问题与计划表
+                    const issueData = [
+                        ["类别", "内容"],
+                        ["质量问题整改", document.getElementById('qualityIssues').value],
+                        ["明日计划与备注", document.getElementById('tomorrowPlan').value]
+                    ];
+                    const ws5 = XLSX.utils.aoa_to_sheet(issueData);
+                    XLSX.utils.book_append_sheet(wb, ws5, "问题与计划");
+
+                    // 生成文件名
+                    const dateStr = document.getElementById('reportDate').value || new Date().toISOString().split('T')[0];
+                    const fileName = `精装修日报_${dateStr}.xlsx`;
+
+                    // 下载文件
+                    XLSX.writeFile(wb, fileName);
+                    
+                    // 恢复按钮
+                    btn.innerHTML = originalText;
+                    btn.classList.remove('exporting');
+                    
+                    // 成功提示
+                    showToast('Excel导出成功！', 'success');
+                    
+                } catch (error) {
+                    console.error(error);
+                    btn.innerHTML = originalText;
+                    btn.classList.remove('exporting');
+                    showToast('导出失败，请重试', 'error');
+                }
+            }, 800);
+        }
+
+        // 简单的提示函数
+        function showToast(message, type) {
+            const toast = document.createElement('div');
+            toast.className = `fixed top-4 right-4 px-6 py-3 rounded-lg shadow-lg text-white font-medium z-50 fade-in ${type === 'success' ? 'bg-green-500' : 'bg-red-500'}`;
+            toast.textContent = message;
+            document.body.appendChild(toast);
+            setTimeout(() => toast.remove(), 3000);
+        }
+
+        // 状态选择器颜色变化
+        document.addEventListener('change', function(e) {
+            if(e.target.classList.contains('work-status')) {
+                const colors = {
+                    '已完成': 'bg-green-100 text-green-700',
+                    '进行中': 'bg-blue-100 text-blue-700',
+                    '滞后': 'bg-red-100 text-red-700'
+                };
+                e.target.className = `work-status text-xs font-bold px-3 py-1 rounded-full border-0 cursor-pointer ${colors[e.target.value]}`;
+            }
+            if(e.target.classList.contains('material-status')) {
+                const colors = {
+                    '合格': 'bg-green-100 text-green-700',
+                    '待检': 'bg-yellow-100 text-yellow-700',
+                    '退货': 'bg-red-100 text-red-700'
+                };
+                e.target.className = `material-status w-full text-xs font-bold px-2 py-1.5 rounded-lg border-0 cursor-pointer ${colors[e.target.value]}`;
+            }
+        });
+    </script>
+</body>
+</html>
